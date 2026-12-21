@@ -10,6 +10,8 @@ from flatradar.domain.text import normalize_title
         ("", ""),
         ("   ", ""),
         (None, ""),
+        ("2-КІМНАТНА	ЦЕНТР", "2-кімнатна центр"),
+        ("Python Developer", "python developer"),
     ],
 )
 def test_normalize_title(raw: str | None, expected: str) -> None:
