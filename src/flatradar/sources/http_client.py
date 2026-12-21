@@ -24,6 +24,7 @@ class RetryPolicy:
     backoff_base: float = 0.5
     backoff_max: float = 8.0
     jitter: float = 0.1
+    retry_after_max: float = 60.0
 
     def delay(self, attempt: int) -> float:
         """Експоненційна витримка з невеликим випадковим зсувом."""
@@ -56,6 +57,14 @@ def retry_after(response: httpx.Response) -> float | None:
     return max(0.0, (moment - datetime.now(UTC)).total_seconds())
 
 
+def wait_time(response: httpx.Response, policy: RetryPolicy, attempt: int) -> float:
+    """Retry-After має пріоритет, але не довший за retry_after_max; 0 означає «можна одразу»."""
+    requested = retry_after(response)
+    if requested is None:
+        return policy.delay(attempt)
+    return min(requested, policy.retry_after_max)
+
+
 def get_with_retries(
     client: httpx.Client,
     url: str,
@@ -84,6 +93,6 @@ def get_with_retries(
         logger.warning("%s -> HTTP %d, attempt %d", url, response.status_code, attempt)
         if attempt == policy.attempts:
             break
-        sleep(retry_after(response) or policy.delay(attempt))
+        sleep(wait_time(response, policy, attempt))
 
     raise SourceError(f"{url}: exhausted {policy.attempts} attempts") from last_error

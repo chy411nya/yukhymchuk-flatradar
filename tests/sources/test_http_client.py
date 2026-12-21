@@ -192,3 +192,22 @@ def test_retry_after_date_without_timezone_is_treated_as_utc() -> None:
 
     assert value is not None
     assert value > 0
+
+
+def test_retry_after_zero_means_no_wait() -> None:
+    client, _ = client_returning(status(429, {"Retry-After": "0"}), ok())
+    sleep = Recorder()
+
+    get_with_retries(client, "/x", NO_JITTER, sleep=sleep)
+
+    assert sleep.waits == [0.0]
+
+
+def test_retry_after_is_capped_by_policy() -> None:
+    client, _ = client_returning(status(503, {"Retry-After": "86400"}), ok())
+    sleep = Recorder()
+    policy = RetryPolicy(jitter=0.0, retry_after_max=60.0)
+
+    get_with_retries(client, "/x", policy, sleep=sleep)
+
+    assert sleep.waits == [60.0]
