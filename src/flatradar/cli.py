@@ -16,6 +16,9 @@ from flatradar.services.ports import Source
 from flatradar.sources.csv_file import CsvSource
 from flatradar.sources.json_file import JsonSource
 from flatradar.sources.jsonl import JsonlSource
+from flatradar.storage.db import make_engine, make_session_factory, session_scope
+from flatradar.storage.models import Base
+from flatradar.storage.repository import SqlListingRepository
 
 FACTORIES: dict[str, Callable[[Path], Source]] = {
     ".json": JsonSource,
@@ -41,6 +44,8 @@ def print_stats(stats: PipelineStats) -> None:
     print(f"Відхилено:          {stats.invalid}")
     print(f"Дублікатів:         {stats.duplicates}")
     print(f"Залишилось:         {stats.kept}")
+    if stats.stored is not None:
+        print(f"Записано в базу:    {stats.stored}")
     for name, count in stats.by_source.items():
         print(f"  з {name}: {count}")
     if stats.price_count:
@@ -75,6 +80,7 @@ def build_parser(settings: Settings) -> argparse.ArgumentParser:
         metavar="N",
         help="порахувати пакети по N (типово BATCH_SIZE)",
     )
+    parser.add_argument("--db", type=Path, metavar="PATH", help="записати результат у базу SQLite")
     parser.add_argument(
         "--log-level",
         choices=["DEBUG", "INFO", "WARNING", "ERROR"],
@@ -92,6 +98,19 @@ def load_settings() -> Settings:
         ) from exc
 
 
+def run_with_storage(pipeline: Pipeline, db_path: Path, batch_size: int) -> PipelineStats:
+    """Створює схему, якщо її немає, і пише потік оголошень у базу."""
+    engine = make_engine(db_path)
+    try:
+        Base.metadata.create_all(engine)
+        factory = make_session_factory(engine)
+        with session_scope(factory) as session:
+            stats = pipeline.run_into(SqlListingRepository(session, batch_size))
+    finally:
+        engine.dispose()
+    return stats
+
+
 def run(args: argparse.Namespace, settings: Settings) -> None:
     paths = args.paths or [settings.data_path]
     pipeline = Pipeline([build_source(p) for p in paths])
@@ -107,6 +126,11 @@ def run(args: argparse.Namespace, settings: Settings) -> None:
     if args.batch_size:
         count = sum(1 for _ in batched(stream, args.batch_size))
         print(f"Пакетів по {args.batch_size}: {count}")
+        return
+
+    if args.db:
+        stats = run_with_storage(pipeline, args.db, settings.batch_size)
+        print_stats(stats)
         return
 
     if args.stats:

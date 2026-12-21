@@ -144,3 +144,26 @@ def test_flag_beats_environment(monkeypatch: pytest.MonkeyPatch) -> None:
     main([str(DATA), "--log-level", "DEBUG"])
 
     assert levels == ["INFO", "DEBUG"]
+
+
+def test_db_option_stores_listings_and_second_run_writes_nothing(
+    jsonl_file: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    db = tmp_path / "out" / "flatradar.db"
+
+    main([str(jsonl_file), "--db", str(db), "--log-level", "ERROR"])
+    first = capsys.readouterr().out
+    main([str(jsonl_file), "--db", str(db), "--log-level", "ERROR"])
+    second = capsys.readouterr().out
+
+    assert "Записано в базу:    2" in first
+    assert "Записано в базу:    0" in second
+    assert db.exists()
+
+
+def test_without_db_option_nothing_is_stored(
+    jsonl_file: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    main([str(jsonl_file), "--log-level", "ERROR"])
+
+    assert "Записано в базу" not in capsys.readouterr().out

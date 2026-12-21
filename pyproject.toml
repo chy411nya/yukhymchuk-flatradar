@@ -3,7 +3,12 @@ name = "flatradar"
 version = "0.1.0"
 description = "Збір і аналіз оголошень про оренду та продаж нерухомості"
 requires-python = ">=3.12"
-dependencies = ["pydantic>=2.7", "pydantic-settings>=2.3"]
+dependencies = [
+    "pydantic>=2.7",
+    "pydantic-settings>=2.3",
+    "sqlalchemy>=2.0",
+    "alembic>=1.13",
+]
 
 [project.optional-dependencies]
 dev = ["ruff", "pytest", "pytest-cov", "pre-commit", "mypy", "import-linter"]
@@ -37,6 +42,7 @@ source_modules = ["flatradar.domain"]
 forbidden_modules = [
     "flatradar.services",
     "flatradar.sources",
+    "flatradar.storage",
     "flatradar.cli",
     "flatradar.config",
     "pydantic",
@@ -47,7 +53,7 @@ forbidden_modules = [
 name = "Services do not know adapters"
 type = "forbidden"
 source_modules = ["flatradar.services"]
-forbidden_modules = ["flatradar.sources", "flatradar.cli"]
+forbidden_modules = ["flatradar.sources", "flatradar.storage", "flatradar.cli"]
 
 [[tool.importlinter.contracts]]
 name = "Source adapters are independent"
@@ -67,3 +73,14 @@ source = ["src/flatradar"]
 
 [tool.coverage.report]
 exclude_also = ["if __name__ == .__main__.:"]
+
+[[tool.importlinter.contracts]]
+name = "Storage knows only the domain"
+type = "forbidden"
+source_modules = ["flatradar.storage"]
+forbidden_modules = [
+    "flatradar.services",
+    "flatradar.sources",
+    "flatradar.cli",
+    "flatradar.config",
+]

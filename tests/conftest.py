@@ -5,7 +5,7 @@ from typing import Any
 
 import pytest
 
-from tests.fakes import FakeSource
+from tests.fakes import FakeRepository, FakeSource
 
 SourceFactory = Callable[..., FakeSource]
 
@@ -39,6 +39,11 @@ def fake_source() -> SourceFactory:
         return FakeSource(rows, name)
 
     return factory
+
+
+@pytest.fixture
+def fake_repository() -> FakeRepository:
+    return FakeRepository()
 
 
 @pytest.fixture
