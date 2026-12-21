@@ -261,3 +261,12 @@ def test_source_satisfies_the_source_protocol() -> None:
     source: Source = AsyncApiSource(Recorder(total=0).client(), policy=FAST)
 
     assert source.name == "async_api"
+
+
+def test_first_error_cancels_remaining_page_requests() -> None:
+    recorder = Recorder(total=3000, latency=0.05, fail_page=2)
+
+    with pytest.raises(SourceError, match="HTTP 404"):
+        collect(recorder, concurrency=2)
+
+    assert len(recorder.pages) < 30

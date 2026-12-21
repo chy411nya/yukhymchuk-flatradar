@@ -55,7 +55,10 @@ class AsyncApiSource:
         self._sleep = sleep
 
     def read(self) -> Iterator[dict[str, Any]]:
-        """Міст у синхронний світ: конвеєр не знає про асинхронність."""
+        """Міст у синхронний світ: конвеєр не знає про асинхронність.
+
+        Джерело володіє клієнтом: закриває його в тому самому циклі подій, де він працював.
+        """
         if _loop_is_running():
             raise RuntimeError(
                 "read() cannot be used inside a running event loop; await fetch_all() instead"
@@ -93,7 +96,12 @@ class AsyncApiSource:
                 return (await self._fetch_page(number)).items
 
         logger.info("pages: %d, concurrent requests: %d", pages, self._concurrency)
-        rest = await asyncio.gather(*(one(n) for n in range(2, pages + 1)))
+        try:
+            async with asyncio.TaskGroup() as group:
+                tasks = [group.create_task(one(n)) for n in range(2, pages + 1)]
+        except ExceptionGroup as failure:
+            raise failure.exceptions[0] from failure
+        rest = [task.result() for task in tasks]
 
         items = list(first.items)
         for page_items in rest:
