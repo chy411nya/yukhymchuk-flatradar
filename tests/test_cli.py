@@ -86,3 +86,51 @@ def test_api_token_is_masked_in_log(
     out = capsys.readouterr().out
     assert "api token configured: *******************4417" in out
     assert "super-secret" not in out
+
+
+def test_preview_shows_first_listings_and_reads_few_rows(
+    jsonl_file: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    main([str(jsonl_file), "--preview", "1", "--log-level", "ERROR"])
+
+    out = capsys.readouterr().out
+    assert "Listing(title='квартира центр'" in out
+    assert "прочитано рядків: 1" in out
+
+
+def test_batch_size_counts_batches(jsonl_file: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    main([str(jsonl_file), "--batch-size", "1", "--log-level", "ERROR"])
+
+    assert "Пакетів по 1: 2" in capsys.readouterr().out
+
+
+def test_stats_flag_adds_time_and_memory(
+    jsonl_file: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    main([str(jsonl_file), "--stats", "--log-level", "ERROR"])
+
+    assert "пік пам'яті" in capsys.readouterr().out
+
+
+def test_default_path_comes_from_environment(
+    jsonl_file: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setenv("DATA_PATH", str(jsonl_file))
+
+    main(["--log-level", "ERROR"])
+
+    assert "Залишилось:         2" in capsys.readouterr().out
+
+
+def test_two_sources_share_deduplication(
+    jsonl_file: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    copy = tmp_path / "copy.jsonl"
+    copy.write_text(jsonl_file.read_text(encoding="utf-8"), encoding="utf-8")
+
+    main([str(jsonl_file), str(copy), "--log-level", "ERROR"])
+
+    out = capsys.readouterr().out
+    assert "Прочитано записів:  8" in out
+    assert "Залишилось:         2" in out
+    assert "з jsonl: 2" in out

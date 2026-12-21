@@ -57,3 +57,8 @@ def test_validation_error_lists_every_broken_field() -> None:
         ListingIn.model_validate({"title": "   ", "price": "-100"})
     fields = {err["loc"][0] for err in info.value.errors()}
     assert fields == {"title", "district", "location", "price"}
+
+
+def test_unparseable_area_becomes_none() -> None:
+    row = {"title": "кв", "district": "д", "city": "К", "area": "n/a"}
+    assert ListingIn.model_validate(row).area_m2 is None
