@@ -3,7 +3,7 @@ import re
 from dataclasses import dataclass
 
 PREMIUM_PRICE_PER_M2 = 1500.0
-ROOMS_PATTERN = re.compile(r"(\d+)\s?-?\s?к(?:імнат|\.|)")
+ROOMS_PATTERN = re.compile(r"(\d+)\s?-?\s?к(?:імнат|\.|\b)")
 
 
 @dataclass(frozen=True, slots=True)
