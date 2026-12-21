@@ -3,10 +3,13 @@ from collections.abc import Iterable, Iterator
 from dataclasses import dataclass, field
 from itertools import islice
 from pathlib import Path
+from typing import Any
+
+from pydantic import ValidationError
 
 from flatradar.domain.models import Listing
-from flatradar.domain.parsing import to_listing
 from flatradar.sources.json_file import read_rows, read_rows_jsonl
+from flatradar.sources.schemas import ListingIn
 
 
 @dataclass(slots=True)
@@ -37,14 +40,13 @@ class PipelineStats:
         return self.price_sum / self.price_count if self.price_count else None
 
 
-def parse_all(rows: Iterable[dict], stats: PipelineStats) -> Iterator[Listing]:
+def parse_all(rows: Iterable[dict[str, Any]], stats: PipelineStats) -> Iterator[Listing]:
     for row in rows:
         stats.read += 1
-        listing = to_listing(row)
-        if listing is None:
+        try:
+            yield ListingIn.model_validate(row).to_domain()
+        except ValidationError:
             stats.invalid += 1
-            continue
-        yield listing
 
 
 def deduplicate(items: Iterable[Listing], stats: PipelineStats) -> Iterator[Listing]:
@@ -77,13 +79,13 @@ def collect(items: Iterable[Listing], stats: PipelineStats) -> None:
             stats.price_max = price
 
 
-def batched(items: Iterable[Listing], size: int) -> Iterator[tuple[Listing, ...]]:
+def batched[T](items: Iterable[T], size: int) -> Iterator[tuple[T, ...]]:
     iterator = iter(items)
     while batch := tuple(islice(iterator, size)):
         yield batch
 
 
-def read_source(path: Path) -> Iterator[dict]:
+def read_source(path: Path) -> Iterator[dict[str, Any]]:
     return read_rows_jsonl(path) if path.suffix == ".jsonl" else read_rows(path)
 
 

@@ -4,6 +4,7 @@ import tracemalloc
 from itertools import islice
 from pathlib import Path
 
+from flatradar.config import Settings
 from flatradar.services.pipeline import PipelineStats, batched, build_pipeline, collect
 
 
@@ -28,7 +29,14 @@ def print_stats(stats: PipelineStats) -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser(prog="flatradar")
-    parser.add_argument("path", type=Path, help="файл із даними (.json або .jsonl)")
+    settings = Settings()
+    parser.add_argument(
+        "path",
+        nargs="?",
+        type=Path,
+        default=Path(settings.data_path),
+        help="файл із даними (.json або .jsonl); типово DATA_PATH із .env",
+    )
     parser.add_argument("--stats", action="store_true", help="додати час і пік пам'яті")
     parser.add_argument("--preview", type=int, metavar="N", help="показати перші N записів")
     parser.add_argument("--batch-size", type=int, metavar="N", help="порахувати пакети по N")
