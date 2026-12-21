@@ -1,5 +1,8 @@
+import logging
 from pathlib import Path
+from typing import Any
 
+import httpx
 import pytest
 
 from flatradar.cli import main
@@ -167,3 +170,98 @@ def test_without_db_option_nothing_is_stored(
     main([str(jsonl_file), "--log-level", "ERROR"])
 
     assert "Записано в базу" not in capsys.readouterr().out
+
+
+def api_client(pages: list[list[dict[str, Any]]]) -> httpx.Client:
+    def handler(request: httpx.Request) -> httpx.Response:
+        number = int(request.url.params["page"])
+        items = pages[number - 1] if number <= len(pages) else []
+        return httpx.Response(200, json={"items": items})
+
+    return httpx.Client(transport=httpx.MockTransport(handler), base_url="http://api.test")
+
+
+@pytest.fixture
+def mock_api(monkeypatch: pytest.MonkeyPatch, rows: list[dict[str, Any]]) -> list[tuple[str, str]]:
+    calls: list[tuple[str, str]] = []
+
+    def fake_make_client(base_url: str, token: str = "") -> httpx.Client:
+        calls.append((base_url, token))
+        return api_client([rows])
+
+    monkeypatch.setattr("flatradar.cli.make_client", fake_make_client)
+    return calls
+
+
+def test_api_url_reads_from_api_only(
+    mock_api: list[tuple[str, str]], capsys: pytest.CaptureFixture[str]
+) -> None:
+    main(["--api-url", "http://api.test", "--log-level", "ERROR"])
+
+    out = capsys.readouterr().out
+    assert "Залишилось:         2" in out
+    assert "з api: 2" in out
+    assert mock_api == [("http://api.test", "")]
+
+
+def test_file_and_api_are_read_in_one_run(
+    mock_api: list[tuple[str, str]], jsonl_file: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    main([str(jsonl_file), "--api-url", "http://api.test", "--log-level", "ERROR"])
+
+    out = capsys.readouterr().out
+    assert "Прочитано записів:  8" in out
+    assert "Дублікатів:         4" in out
+    assert "Залишилось:         2" in out
+
+
+def test_api_url_can_come_from_environment(
+    mock_api: list[tuple[str, str]],
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    monkeypatch.setenv("API_BASE_URL", "http://env.test")
+
+    main(["--log-level", "ERROR"])
+
+    assert mock_api == [("http://env.test", "")]
+    assert "з api: 2" in capsys.readouterr().out
+
+
+def test_token_goes_to_client_but_only_masked_to_log(
+    mock_api: list[tuple[str, str]],
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    monkeypatch.setenv("API_TOKEN", "super-secret-token-4417")
+
+    main(["--api-url", "http://api.test"])
+
+    out = capsys.readouterr().out
+    assert mock_api == [("http://api.test", "super-secret-token-4417")]
+    assert "API source: http://api.test (token *******************4417)" in out
+    assert "super-secret" not in out
+
+
+def test_api_failure_exits_with_code_1(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    transport = httpx.MockTransport(lambda request: httpx.Response(404))
+    client = httpx.Client(transport=transport, base_url="http://api.test")
+    monkeypatch.setattr("flatradar.cli.make_client", lambda base_url, token="": client)
+
+    with pytest.raises(SystemExit) as info:
+        main(["--api-url", "http://api.test", "--log-level", "ERROR"])
+
+    assert info.value.code == 1
+    assert "HTTP 404" in capsys.readouterr().out
+    assert client.is_closed
+
+
+def test_httpx_request_log_does_not_flood_the_journal(
+    mock_api: list[tuple[str, str]], capsys: pytest.CaptureFixture[str]
+) -> None:
+    main(["--api-url", "http://api.test", "--log-level", "DEBUG"])
+
+    assert logging.getLogger("httpx").level == logging.WARNING
+    assert "HTTP Request" not in capsys.readouterr().out

@@ -3,6 +3,7 @@ import logging
 import time
 import tracemalloc
 from collections.abc import Callable
+from contextlib import ExitStack
 from itertools import islice
 from pathlib import Path
 
@@ -13,7 +14,9 @@ from flatradar.errors import ConfigError, FlatRadarError, SourceError
 from flatradar.logging_setup import setup
 from flatradar.services.pipeline import Pipeline, PipelineStats, batched, collect
 from flatradar.services.ports import Source
+from flatradar.sources.api import ApiSource
 from flatradar.sources.csv_file import CsvSource
+from flatradar.sources.http_client import make_client
 from flatradar.sources.json_file import JsonSource
 from flatradar.sources.jsonl import JsonlSource
 from flatradar.storage.db import make_engine, make_session_factory, session_scope
@@ -82,6 +85,9 @@ def build_parser(settings: Settings) -> argparse.ArgumentParser:
     )
     parser.add_argument("--db", type=Path, metavar="PATH", help="записати результат у базу SQLite")
     parser.add_argument(
+        "--api-url", metavar="URL", help="читати оголошення з HTTP-API (типово API_BASE_URL)"
+    )
+    parser.add_argument(
         "--log-level",
         choices=["DEBUG", "INFO", "WARNING", "ERROR"],
         help="перекриває значення з .env і змінних середовища",
@@ -111,9 +117,23 @@ def run_with_storage(pipeline: Pipeline, db_path: Path, batch_size: int) -> Pipe
     return stats
 
 
+def build_sources(args: argparse.Namespace, settings: Settings, stack: ExitStack) -> list[Source]:
+    base_url = args.api_url or settings.api_base_url
+    paths = args.paths or ([] if base_url else [settings.data_path])
+    sources: list[Source] = [build_source(path) for path in paths]
+    if base_url:
+        token = settings.api_token.get_secret_value()
+        logger.info("API source: %s (token %s)", base_url, mask(token))
+        sources.append(ApiSource(stack.enter_context(make_client(base_url, token))))
+    return sources
+
+
 def run(args: argparse.Namespace, settings: Settings) -> None:
-    paths = args.paths or [settings.data_path]
-    pipeline = Pipeline([build_source(p) for p in paths])
+    with ExitStack() as stack:
+        execute(args, settings, Pipeline(build_sources(args, settings, stack)))
+
+
+def execute(args: argparse.Namespace, settings: Settings, pipeline: Pipeline) -> None:
     stats = PipelineStats()
     stream = pipeline.stream(stats)
 

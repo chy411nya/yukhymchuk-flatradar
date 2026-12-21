@@ -11,3 +11,4 @@ def setup(level: str = "INFO") -> None:
         stream=sys.stdout,
         force=True,
     )
+    logging.getLogger("httpx").setLevel(logging.WARNING)
