@@ -44,3 +44,15 @@ pre-commit run --all-files
 
 - `read_rows_jsonl` читає JSON Lines порядково й не завантажує файл у пам'ять.
 - `read_rows` читає звичайний JSON-масив цілком (`json.load`) і придатний лише для невеликих файлів.
+
+## Потоковий конвеєр
+
+```powershell
+python scripts/make_dataset.py
+flatradar data/large.jsonl --stats
+flatradar data/large.jsonl --preview 5
+flatradar data/large.jsonl --batch-size 500
+python scripts/compare.py
+```
+
+Вимірювання та пояснення — у `PIPELINE.md`.
