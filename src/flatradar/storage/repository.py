@@ -1,4 +1,5 @@
 from collections.abc import Iterable
+from typing import Any, cast
 
 from sqlalchemy import CursorResult, func, select
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
@@ -43,8 +44,7 @@ class SqlListingRepository:
     def _flush(self, batch: list[dict[str, object]]) -> int:
         statement = sqlite_insert(ListingRow).values(batch)
         statement = statement.on_conflict_do_nothing(index_elements=["title", "district"])
-        result = self._session.execute(statement)
-        assert isinstance(result, CursorResult)
+        result = cast(CursorResult[Any], self._session.execute(statement))
         return int(result.rowcount)
 
     def count(self) -> int:
