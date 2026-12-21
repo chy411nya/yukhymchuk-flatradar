@@ -12,10 +12,10 @@ from typing import Any
 from urllib.parse import parse_qs, urlparse
 
 CITIES = ["Київ", "Львів", "Одеса", "Харків", "Дніпро"]
-TOTAL = 250
+DEFAULT_TOTAL = 250
 
 
-def build_listings() -> list[dict[str, Any]]:
+def build_listings(total: int) -> list[dict[str, Any]]:
     rng = random.Random(10)
     return [
         {
@@ -25,11 +25,12 @@ def build_listings() -> list[dict[str, Any]]:
             "area": str(rng.randint(20, 150)),
             "location": CITIES[i % len(CITIES)],
         }
-        for i in range(TOTAL)
+        for i in range(total)
     ]
 
 
-LISTINGS = build_listings()
+LISTINGS = build_listings(DEFAULT_TOTAL)
+CONFIG: dict[str, float] = {"latency": 0.0}
 LOCK = threading.Lock()
 STATE: dict[str, Any] = {
     "routes": Counter(),
@@ -90,7 +91,11 @@ class Handler(BaseHTTPRequestHandler):
             page = int(query.get("page", ["1"])[0])
             per_page = int(query.get("per_page", ["100"])[0])
             start = (page - 1) * per_page
-            self.send_json(200, {"items": LISTINGS[start : start + per_page]})
+            if CONFIG["latency"]:
+                time.sleep(CONFIG["latency"])
+            self.send_json(
+                200, {"items": LISTINGS[start : start + per_page], "total": len(LISTINGS)}
+            )
         elif route == "/flaky":
             with LOCK:
                 STATE["flaky"] += 1
@@ -120,6 +125,7 @@ class Handler(BaseHTTPRequestHandler):
 
 class CountingServer(ThreadingHTTPServer):
     daemon_threads = True
+    request_queue_size = 128
 
     def get_request(self) -> tuple[socket.socket, Any]:
         request = super().get_request()
@@ -131,10 +137,19 @@ class CountingServer(ThreadingHTTPServer):
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--port", type=int, default=8099)
+    parser.add_argument(
+        "--total", type=int, default=DEFAULT_TOTAL, help="скільки оголошень віддає /listings"
+    )
+    parser.add_argument(
+        "--latency", type=float, default=0.0, help="затримка відповіді /listings, секунди"
+    )
     args = parser.parse_args()
+    LISTINGS[:] = build_listings(args.total)
+    CONFIG["latency"] = args.latency
     server = CountingServer(("127.0.0.1", args.port), Handler)
     print(f"Підставний API слухає http://127.0.0.1:{args.port}")
-    print(f"Оголошень у наборі: {TOTAL}", flush=True)
+    print(f"Оголошень у наборі: {len(LISTINGS)}")
+    print(f"Затримка відповіді: {args.latency * 1000:.0f} мс", flush=True)
     server.serve_forever()
 
 

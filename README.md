@@ -109,3 +109,13 @@ uvicorn flatradar.api.app:app --reload     # сервер на http://127.0.0.1:
 
 Ресурси: `GET /health`, `GET /listings` (фільтри `city`, `district`, `min_price`; `limit` ≤ 100), `GET /listings/{id}`, `POST /listings`, `GET /stats/cities`, `GET /stats/districts`.
 Коди: 200, 201, 404, 409, 422, 503 — без трасувань у відповідях. Контракт, приклади та вимірювання — у `REST.md`.
+
+## Асинхронний збирач
+
+```powershell
+python scripts/fake_api.py --port 8099 --total 2000 --latency 0.1
+flatradar --api-url http://127.0.0.1:8099 --db data/e2e.db                              # послідовно: 2,96 с
+flatradar --api-url http://127.0.0.1:8099 --db data/e2e.db --async-api --concurrency 10 # паралельно: 1,19 с
+```
+
+Сторінки читаються через `asyncio.gather` під семафором; політика повторів спільна із синхронним клієнтом. Вимірювання, порівняння з теорією та межі асинхронності — в `ASYNC.md`.

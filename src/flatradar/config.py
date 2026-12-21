@@ -12,6 +12,7 @@ class Settings(BaseSettings):
     db_path: Path = Path("data/flatradar.db")
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"
     batch_size: int = 500
+    concurrency: int = 10
     api_base_url: str = ""
     api_token: SecretStr = SecretStr("")
 

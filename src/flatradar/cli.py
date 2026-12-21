@@ -15,6 +15,8 @@ from flatradar.logging_setup import setup
 from flatradar.services.pipeline import Pipeline, PipelineStats, batched, collect
 from flatradar.services.ports import Source
 from flatradar.sources.api import ApiSource
+from flatradar.sources.async_api import AsyncApiSource
+from flatradar.sources.async_client import make_async_client
 from flatradar.sources.csv_file import CsvSource
 from flatradar.sources.http_client import make_client
 from flatradar.sources.json_file import JsonSource
@@ -87,6 +89,14 @@ def build_parser(settings: Settings) -> argparse.ArgumentParser:
     parser.add_argument(
         "--api-url", metavar="URL", help="читати оголошення з HTTP-API (типово API_BASE_URL)"
     )
+    parser.add_argument("--async-api", action="store_true", help="читати API паралельно (asyncio)")
+    parser.add_argument(
+        "--concurrency",
+        type=int,
+        default=settings.concurrency,
+        metavar="N",
+        help="скільки запитів одночасно з --async-api (типово CONCURRENCY)",
+    )
     parser.add_argument(
         "--log-level",
         choices=["DEBUG", "INFO", "WARNING", "ERROR"],
@@ -117,6 +127,16 @@ def run_with_storage(pipeline: Pipeline, db_path: Path, batch_size: int) -> Pipe
     return stats
 
 
+def build_api_source(
+    args: argparse.Namespace, base_url: str, token: str, stack: ExitStack
+) -> Source:
+    """Один ключ --async-api вирішує, яке джерело збере композиційний корінь."""
+    if args.async_api:
+        client = make_async_client(base_url, token, concurrency=args.concurrency)
+        return AsyncApiSource(client, concurrency=args.concurrency)
+    return ApiSource(stack.enter_context(make_client(base_url, token)))
+
+
 def build_sources(args: argparse.Namespace, settings: Settings, stack: ExitStack) -> list[Source]:
     base_url = args.api_url or settings.api_base_url
     paths = args.paths or ([] if base_url else [settings.data_path])
@@ -124,7 +144,7 @@ def build_sources(args: argparse.Namespace, settings: Settings, stack: ExitStack
     if base_url:
         token = settings.api_token.get_secret_value()
         logger.info("API source: %s (token %s)", base_url, mask(token))
-        sources.append(ApiSource(stack.enter_context(make_client(base_url, token))))
+        sources.append(build_api_source(args, base_url, token, stack))
     return sources
 
 
