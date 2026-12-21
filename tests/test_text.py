@@ -12,5 +12,5 @@ from flatradar.domain.text import normalize_title
         (None, ""),
     ],
 )
-def test_normalize_title(raw, expected):
+def test_normalize_title(raw: str | None, expected: str) -> None:
     assert normalize_title(raw) == expected
