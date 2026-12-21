@@ -8,12 +8,14 @@ from pathlib import Path
 from flatradar.config import Settings
 from flatradar.services.pipeline import Pipeline, PipelineStats, batched, collect
 from flatradar.services.ports import Source
+from flatradar.sources.csv_file import CsvSource
 from flatradar.sources.json_file import JsonSource
 from flatradar.sources.jsonl import JsonlSource
 
 FACTORIES: dict[str, Callable[[Path], Source]] = {
     ".json": JsonSource,
     ".jsonl": JsonlSource,
+    ".csv": CsvSource,
 }
 
 
@@ -53,7 +55,7 @@ def main(argv: list[str] | None = None) -> None:
         "paths",
         nargs="*",
         type=Path,
-        help="файли з даними (.json, .jsonl); типово DATA_PATH із .env",
+        help="файли з даними (.json, .jsonl, .csv); типово DATA_PATH із .env",
     )
     parser.add_argument("--stats", action="store_true", help="додати час і пік пам'яті")
     parser.add_argument("--preview", type=int, metavar="N", help="показати перші N записів")
