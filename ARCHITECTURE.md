@@ -48,3 +48,8 @@ cli.py  ──►  services/  ──►  domain/
 Протокол `ListingRepository` оголошено в `services/ports.py`; реалізація `SqlListingRepository` лежить у `storage/` і приймає/віддає доменні `Listing`.
 `Pipeline.run_into(repository)` веде ледачий потік у сховище пачками. Контракт import-linter: `storage` знає лише `domain`, `services` не знають `storage`.
 Композиційний корінь `cli.py` створює схему, сесію й репозиторій (`--db PATH`).
+
+## Веб-інтерфейс (API)
+
+Пакет `api/` — другий інтерфейс застосунку поряд із `cli.py`: `schemas.py` (схеми входу й виходу), `routes.py` (операції), `app.py` (фабрика `create_app`, обробник `StorageError` → 503), `deps.py` (композиційний корінь веб-частини: налаштування,
+двигун, сесія на запит, репозиторій). Обробники не знають адаптерів — лише протокол `ListingRepository`; контракт import-linter «API handlers do not know adapters». Протокол сховища поділено: `ListingSink` (запис) для конвеєра й `ListingRepository` для API.
