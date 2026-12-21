@@ -1,2 +1,2 @@
-def normalize_title(raw: str) -> str:
-    return " ".join(raw.split()).lower()
+def normalize_title(raw: str | None) -> str:
+    return " ".join((raw or "").split()).lower()
