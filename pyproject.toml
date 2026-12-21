@@ -3,7 +3,7 @@ name = "flatradar"
 version = "0.1.0"
 description = "Збір і аналіз оголошень про оренду та продаж нерухомості"
 requires-python = ">=3.12"
-dependencies = []
+dependencies = ["pydantic>=2.7", "pydantic-settings>=2.3"]
 
 [project.optional-dependencies]
 dev = ["ruff", "pytest", "pre-commit", "mypy"]
@@ -18,3 +18,10 @@ build-backend = "setuptools.build_meta"
 [tool.ruff]
 line-length = 100
 target-version = "py312"
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+plugins = ["pydantic.mypy"]
+show_error_codes = true
+warn_unused_ignores = true
