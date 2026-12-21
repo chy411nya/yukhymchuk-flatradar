@@ -1,0 +1,16 @@
+import pytest
+
+from flatradar.domain.text import normalize_title
+
+
+@pytest.mark.parametrize(
+    ("raw", "expected"),
+    [
+        ("  2-кімнатна   ЦЕНТР ", "2-кімнатна центр"),
+        ("", ""),
+        ("   ", ""),
+        (None, ""),
+    ],
+)
+def test_normalize_title(raw, expected):
+    assert normalize_title(raw) == expected
