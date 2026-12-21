@@ -90,3 +90,13 @@ flatradar data/large.jsonl --db data/flatradar.db     # записати рез�
 ```
 
 Повторний запуск на тих самих даних пише 0 рядків (унікальне обмеження за `title + district`). Схема, міграції та вимірювання — у `STORAGE.md`.
+
+## HTTP-джерело
+
+```powershell
+python scripts/fake_api.py --port 8099                          # підставний API
+flatradar --api-url http://127.0.0.1:8099 --db data/api.db      # читати з API й записати в базу
+flatradar data/listings.json --api-url http://127.0.0.1:8099    # файл і API в одному прогоні
+```
+
+Клієнт має таймаути, повторні спроби з експоненційною витримкою та `Retry-After`; токен береться з `API_TOKEN` і в журналі маскується. Деталі й вимірювання — у `API.md`.
