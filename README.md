@@ -63,3 +63,9 @@ python scripts/compare.py
 через `to_domain()` стають незмінною моделлю `Listing` з інваріантами. Некоректні записи не зупиняють конвеєр —
 вони лічаться у `Відхилено`. Налаштування задаються типізованим класом `Settings` (змінні `DATA_PATH`, `LOG_LEVEL`
 або файл `.env`; приклад — `.env.example`). Перевірка типів: `mypy src tests` (режим strict). Деталі — у `TYPING.md`.
+
+## Архітектура
+
+Шари `domain` / `services` / `sources` / `cli` з однонапрямними залежностями; джерела даних описані протоколом `Source`.
+Кілька файлів обробляються разом (спільна дедуплікація): `flatradar data/large.jsonl data/extra.csv`.
+Перевірка архітектури: `lint-imports`. Подробиці — у `ARCHITECTURE.md`.

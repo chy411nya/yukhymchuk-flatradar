@@ -1,11 +1,32 @@
 import argparse
 import time
 import tracemalloc
+from collections.abc import Callable
 from itertools import islice
 from pathlib import Path
 
 from flatradar.config import Settings
-from flatradar.services.pipeline import PipelineStats, batched, build_pipeline, collect
+from flatradar.services.pipeline import Pipeline, PipelineStats, batched, collect
+from flatradar.services.ports import Source
+from flatradar.sources.csv_file import CsvSource
+from flatradar.sources.json_file import JsonSource
+from flatradar.sources.jsonl import JsonlSource
+
+FACTORIES: dict[str, Callable[[Path], Source]] = {
+    ".json": JsonSource,
+    ".jsonl": JsonlSource,
+    ".csv": CsvSource,
+}
+
+
+def build_source(path: Path) -> Source:
+    try:
+        factory = FACTORIES[path.suffix]
+    except KeyError:
+        raise SystemExit(
+            f"unsupported file type: {path.suffix} (supported: {', '.join(FACTORIES)})"
+        ) from None
+    return factory(path)
 
 
 def print_stats(stats: PipelineStats) -> None:
@@ -13,6 +34,8 @@ def print_stats(stats: PipelineStats) -> None:
     print(f"Відхилено:          {stats.invalid}")
     print(f"Дублікатів:         {stats.duplicates}")
     print(f"Залишилось:         {stats.kept}")
+    for name, count in stats.by_source.items():
+        print(f"  з {name}: {count}")
     if stats.price_count:
         print(f"Ціна: min={stats.price_min} max={stats.price_max} avg={stats.price_avg:.0f}")
     for city, count in stats.by_city.most_common():
@@ -27,39 +50,40 @@ def print_stats(stats: PipelineStats) -> None:
             print(f"  {city}, {district}: {avg:.0f}")
 
 
-def main() -> None:
-    parser = argparse.ArgumentParser(prog="flatradar")
+def main(argv: list[str] | None = None) -> None:
     settings = Settings()
+    parser = argparse.ArgumentParser(prog="flatradar")
     parser.add_argument(
-        "path",
-        nargs="?",
+        "paths",
+        nargs="*",
         type=Path,
-        default=Path(settings.data_path),
-        help="файл із даними (.json або .jsonl); типово DATA_PATH із .env",
+        help="файли з даними (.json, .jsonl, .csv); типово DATA_PATH із .env",
     )
     parser.add_argument("--stats", action="store_true", help="додати час і пік пам'яті")
     parser.add_argument("--preview", type=int, metavar="N", help="показати перші N записів")
     parser.add_argument("--batch-size", type=int, metavar="N", help="порахувати пакети по N")
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
 
+    paths = args.paths or [Path(settings.data_path)]
+    pipeline = Pipeline([build_source(p) for p in paths])
     stats = PipelineStats()
-    pipeline = build_pipeline(args.path, stats)
+    stream = pipeline.stream(stats)
 
     if args.preview:
-        for listing in islice(pipeline, args.preview):
+        for listing in islice(stream, args.preview):
             print(listing)
         print(f"прочитано рядків: {stats.read}")
         return
 
     if args.batch_size:
-        count = sum(1 for _ in batched(pipeline, args.batch_size))
+        count = sum(1 for _ in batched(stream, args.batch_size))
         print(f"Пакетів по {args.batch_size}: {count}")
         return
 
     if args.stats:
         tracemalloc.start()
     t0 = time.perf_counter()
-    collect(pipeline, stats)
+    collect(stream, stats)
     elapsed = time.perf_counter() - t0
     print_stats(stats)
     if args.stats:

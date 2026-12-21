@@ -5,21 +5,21 @@ from pathlib import Path
 from pydantic import ValidationError
 
 from flatradar.domain.models import Listing
-from flatradar.services.pipeline import PipelineStats, build_pipeline, collect
-from flatradar.sources.json_file import read_rows_jsonl
-from flatradar.sources.schemas import ListingIn
+from flatradar.services.pipeline import Pipeline, PipelineStats, collect
+from flatradar.services.schemas import ListingIn
+from flatradar.sources.jsonl import JsonlSource
 
 path = Path("data/large.jsonl")
 
 
 def lazy() -> int:
     stats = PipelineStats()
-    collect(build_pipeline(path, stats), stats)
+    collect(Pipeline([JsonlSource(path)]).stream(stats), stats)
     return stats.kept
 
 
 def greedy() -> int:
-    rows = list(read_rows_jsonl(path))
+    rows = list(JsonlSource(path).read())
     valid: list[Listing] = []
     for r in rows:
         try:
