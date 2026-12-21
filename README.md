@@ -20,8 +20,10 @@
 python -m venv .venv
 .venv\Scripts\Activate.ps1
 pip install -e ".[dev]"
-flatradar
+flatradar data/listings.json
 ```
+
+Команда виводить кількість унікальних оголошень і розподіл за містами.
 
 ## Перевірка стилю
 
