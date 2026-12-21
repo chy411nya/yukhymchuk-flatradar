@@ -15,6 +15,6 @@ class Listing:
 
     @property
     def price_per_m2(self) -> float | None:
-        if self.price is None or not self.area_m2:
+        if self.price is None or self.area_m2 is None or self.area_m2 <= 0:
             return None
         return self.price / self.area_m2
