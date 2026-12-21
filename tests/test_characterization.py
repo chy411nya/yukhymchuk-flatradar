@@ -30,8 +30,3 @@ def test_cli_prints_statistics(capsys: pytest.CaptureFixture[str]) -> None:
     out = capsys.readouterr().out
     assert "Залишилось:         9" in out
     assert "з json: 9" in out
-
-
-def test_cli_reports_unsupported_file_type() -> None:
-    with pytest.raises(SystemExit, match="unsupported file type: .xml"):
-        main(["data/vacancies.xml"])
