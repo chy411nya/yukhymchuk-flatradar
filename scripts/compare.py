@@ -6,8 +6,8 @@ from pydantic import ValidationError
 
 from flatradar.domain.models import Listing
 from flatradar.services.pipeline import PipelineStats, build_pipeline, collect
+from flatradar.services.schemas import ListingIn
 from flatradar.sources.json_file import read_rows_jsonl
-from flatradar.sources.schemas import ListingIn
 
 path = Path("data/large.jsonl")
 

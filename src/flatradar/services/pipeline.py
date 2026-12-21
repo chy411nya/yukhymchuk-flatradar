@@ -8,8 +8,8 @@ from typing import Any
 from pydantic import ValidationError
 
 from flatradar.domain.models import Listing
+from flatradar.services.schemas import ListingIn
 from flatradar.sources.json_file import read_rows, read_rows_jsonl
-from flatradar.sources.schemas import ListingIn
 
 
 @dataclass(slots=True)

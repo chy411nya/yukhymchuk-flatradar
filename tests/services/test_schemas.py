@@ -1,7 +1,7 @@
 import pytest
 from pydantic import ValidationError
 
-from flatradar.sources.schemas import ListingIn
+from flatradar.services.schemas import ListingIn
 
 
 def test_valid_row_is_normalized_and_converted() -> None:
@@ -56,4 +56,4 @@ def test_validation_error_lists_every_broken_field() -> None:
     with pytest.raises(ValidationError) as info:
         ListingIn.model_validate({"title": "   ", "price": "-100"})
     fields = {err["loc"][0] for err in info.value.errors()}
-    assert fields == {"title", "district", "city", "price"}
+    assert fields == {"title", "district", "location", "price"}

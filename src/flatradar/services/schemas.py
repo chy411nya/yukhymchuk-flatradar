@@ -9,7 +9,7 @@ class ListingIn(BaseModel):
 
     title: str = Field(min_length=1, max_length=200)
     district: str = Field(min_length=1)
-    city: str = Field(min_length=1)
+    city: str = Field(min_length=1, alias="location")
     price: int | None = Field(default=None, gt=0)
     area_m2: float | None = Field(default=None, gt=0, allow_inf_nan=False, alias="area")
 
