@@ -72,6 +72,7 @@ modules = [
     "flatradar.sources.json_file",
     "flatradar.sources.csv_file",
     "flatradar.sources.api",
+    "flatradar.sources.async_api",
 ]
 
 [tool.pytest.ini_options]
