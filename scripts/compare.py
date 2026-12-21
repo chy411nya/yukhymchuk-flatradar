@@ -2,9 +2,12 @@ import time
 import tracemalloc
 from pathlib import Path
 
-from flatradar.domain.parsing import to_listing
+from pydantic import ValidationError
+
+from flatradar.domain.models import Listing
 from flatradar.services.pipeline import PipelineStats, build_pipeline, collect
 from flatradar.sources.json_file import read_rows_jsonl
+from flatradar.sources.schemas import ListingIn
 
 path = Path("data/large.jsonl")
 
@@ -17,9 +20,14 @@ def lazy() -> int:
 
 def greedy() -> int:
     rows = list(read_rows_jsonl(path))
-    parsed = [to_listing(r) for r in rows]
-    valid = [x for x in parsed if x is not None]
-    seen, unique = set(), []
+    valid: list[Listing] = []
+    for r in rows:
+        try:
+            valid.append(ListingIn.model_validate(r).to_domain())
+        except ValidationError:
+            continue
+    seen: set[tuple[str, str]] = set()
+    unique: list[Listing] = []
     for x in valid:
         if x.key not in seen:
             seen.add(x.key)

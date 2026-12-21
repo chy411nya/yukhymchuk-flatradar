@@ -5,7 +5,7 @@ from flatradar.services.pipeline import load_listings
 DATA = Path(__file__).resolve().parent.parent / "data" / "listings.json"
 
 
-def test_pipeline_output_is_stable():
+def test_pipeline_output_is_stable() -> None:
     listings = load_listings(DATA)
     assert len(listings) == 9
     first, second, *_ = listings
