@@ -6,7 +6,7 @@ requires-python = ">=3.12"
 dependencies = ["pydantic>=2.7", "pydantic-settings>=2.3"]
 
 [project.optional-dependencies]
-dev = ["ruff", "pytest", "pre-commit", "mypy", "import-linter"]
+dev = ["ruff", "pytest", "pytest-cov", "pre-commit", "mypy", "import-linter"]
 
 [project.scripts]
 flatradar = "flatradar.cli:main"
@@ -57,3 +57,7 @@ modules = [
     "flatradar.sources.json_file",
     "flatradar.sources.csv_file",
 ]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"

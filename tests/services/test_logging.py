@@ -1,5 +1,6 @@
 import logging
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -9,32 +10,38 @@ from flatradar.services.pipeline import Pipeline
 from flatradar.sources.csv_file import CsvSource
 from flatradar.sources.json_file import JsonSource
 from flatradar.sources.jsonl import JsonlSource
-from tests.services.test_pipeline import ROW, FakeSource
+from tests.conftest import SourceFactory
 
 
-def test_invalid_rows_are_logged_as_warning(caplog: pytest.LogCaptureFixture) -> None:
+def test_invalid_rows_are_logged_as_warning(
+    caplog: pytest.LogCaptureFixture, rows: list[dict[str, Any]], fake_source: SourceFactory
+) -> None:
     caplog.set_level(logging.DEBUG)
 
-    Pipeline([FakeSource([ROW, {"title": "", "district": "A"}])]).run()
+    Pipeline([fake_source(rows)]).run()
 
     assert "skipped 1 invalid rows" in caplog.text
-    assert "skip row:" in caplog.text
+    assert "skip row: " in caplog.text
 
 
-def test_progress_is_logged_as_info(caplog: pytest.LogCaptureFixture) -> None:
+def test_progress_is_logged_as_info(
+    caplog: pytest.LogCaptureFixture, row: dict[str, Any], fake_source: SourceFactory
+) -> None:
     caplog.set_level(logging.INFO)
 
-    Pipeline([FakeSource([ROW])]).run()
+    Pipeline([fake_source([row])]).run()
 
     assert "start processing 1 source(s)" in caplog.text
     assert "done: read 1, invalid 0, duplicates 0" in caplog.text
     assert "WARNING" not in caplog.text
 
 
-def test_debug_messages_are_hidden_by_default_level(caplog: pytest.LogCaptureFixture) -> None:
+def test_debug_messages_are_hidden_by_default_level(
+    caplog: pytest.LogCaptureFixture, fake_source: SourceFactory
+) -> None:
     caplog.set_level(logging.INFO)
 
-    Pipeline([FakeSource([{"title": ""}])]).run()
+    Pipeline([fake_source([{"title": ""}])]).run()
 
     assert "skip row:" not in caplog.text
 
