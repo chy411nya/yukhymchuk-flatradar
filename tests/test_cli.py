@@ -265,3 +265,59 @@ def test_httpx_request_log_does_not_flood_the_journal(
 
     assert logging.getLogger("httpx").level == logging.WARNING
     assert "HTTP Request" not in capsys.readouterr().out
+
+
+def test_async_api_option_reads_in_parallel_and_matches_sequential(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], rows: list[dict[str, Any]]
+) -> None:
+    captured: dict[str, int] = {}
+
+    async def handler(request: httpx.Request) -> httpx.Response:
+        page = int(request.url.params["page"])
+        items = rows if page == 1 else []
+        return httpx.Response(200, json={"items": items, "total": len(rows)})
+
+    def fake_make_async_client(
+        base_url: str, token: str = "", concurrency: int = 10
+    ) -> httpx.AsyncClient:
+        captured["concurrency"] = concurrency
+        return httpx.AsyncClient(transport=httpx.MockTransport(handler), base_url=base_url)
+
+    monkeypatch.setattr("flatradar.cli.make_async_client", fake_make_async_client)
+
+    main(
+        [
+            "--api-url",
+            "http://api.test",
+            "--async-api",
+            "--concurrency",
+            "4",
+            "--log-level",
+            "ERROR",
+        ]
+    )
+
+    out = capsys.readouterr().out
+    assert captured == {"concurrency": 4}
+    assert "Залишилось:         2" in out
+    assert "з async_api: 2" in out
+
+
+def test_concurrency_defaults_to_setting(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    captured: dict[str, int] = {}
+
+    def fake_make_async_client(
+        base_url: str, token: str = "", concurrency: int = 10
+    ) -> httpx.AsyncClient:
+        captured["concurrency"] = concurrency
+        transport = httpx.MockTransport(lambda request: httpx.Response(200, json={"items": []}))
+        return httpx.AsyncClient(transport=transport, base_url=base_url)
+
+    monkeypatch.setattr("flatradar.cli.make_async_client", fake_make_async_client)
+    monkeypatch.setenv("CONCURRENCY", "7")
+
+    main(["--api-url", "http://api.test", "--async-api", "--log-level", "ERROR"])
+
+    assert captured == {"concurrency": 7}
