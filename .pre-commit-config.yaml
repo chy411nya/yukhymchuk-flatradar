@@ -5,9 +5,11 @@ repos:
       - id: ruff
         args: [--fix]
       - id: ruff-format
-  - repo: https://github.com/pre-commit/mirrors-mypy
-    rev: v2.5.0
+  - repo: local
     hooks:
       - id: mypy
-        files: ^(src|tests)/
-        additional_dependencies: [pydantic, pydantic-settings, pytest]
+        name: mypy
+        entry: mypy src tests
+        language: system
+        types: [python]
+        pass_filenames: false

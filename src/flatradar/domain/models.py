@@ -1,7 +1,9 @@
 import math
+import re
 from dataclasses import dataclass
 
 PREMIUM_PRICE_PER_M2 = 1500.0
+ROOMS_PATTERN = re.compile(r"(\d+)\s?-?\s?к(?:імнат|\.|\b)")
 
 
 @dataclass(frozen=True, slots=True)
@@ -38,3 +40,10 @@ class Listing:
     def is_premium(self) -> bool:
         ppm2 = self.price_per_m2
         return ppm2 is not None and ppm2 >= PREMIUM_PRICE_PER_M2
+
+    @property
+    def rooms(self) -> int | None:
+        match = ROOMS_PATTERN.search(self.title)
+        if match:
+            return int(match.group(1))
+        return 1 if "студі" in self.title else None
