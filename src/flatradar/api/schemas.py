@@ -20,6 +20,11 @@ class ListingOut(BaseModel):
     area_m2: float | None = None
     price_per_m2: float | None = Field(default=None, description="ціна за квадратний метр")
 
+    @field_validator("price_per_m2")
+    @classmethod
+    def round_price_per_m2(cls, value: float | None) -> float | None:
+        return None if value is None else round(value, 2)
+
     @classmethod
     def of(cls, record: ListingRecord) -> Self:
         return cls.model_validate(record)

@@ -38,7 +38,7 @@ def test_list_item_shape(filled: TestClient) -> None:
         "city": "Київ",
         "price": 28000,
         "area_m2": 38.0,
-        "price_per_m2": pytest.approx(28000 / 38.0),
+        "price_per_m2": 736.84,
     }
 
 
@@ -278,3 +278,10 @@ def test_domain_listing_is_rebuilt_from_create_payload() -> None:
     listing = ListingCreate.model_validate(NEW).to_domain()
 
     assert listing == Listing("2-кімнатна нова", "Центр", 50000, None, "Київ")
+
+
+def test_price_per_m2_is_rounded_to_two_decimals(filled: TestClient) -> None:
+    item = filled.get("/listings/1").json()
+
+    assert item["price_per_m2"] == round(28000 / 38.0, 2)
+    assert len(str(item["price_per_m2"]).split(".")[1]) <= 2
