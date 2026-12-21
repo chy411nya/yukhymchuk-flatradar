@@ -1,7 +1,10 @@
+from collections.abc import Iterable
 from typing import Any
 
+from flatradar.domain.models import Listing
 from flatradar.services.pipeline import Pipeline, PipelineStats, batched, collect
 from tests.conftest import SourceFactory
+from tests.fakes import FakeRepository
 
 
 def test_rows_fixture_gives_known_counts(
@@ -143,3 +146,44 @@ def test_collect_aggregates_district_price_per_m2(
     collect(Pipeline([fake_source(rows)]).stream(stats), stats)
 
     assert stats.by_district[("Київ", "Центр")].avg == 200
+
+
+def test_run_into_writes_to_repository_and_reports_count(
+    rows: list[dict[str, Any]], fake_source: SourceFactory, fake_repository: FakeRepository
+) -> None:
+    stats = Pipeline([fake_source(rows)]).run_into(fake_repository)
+
+    assert stats.stored == 2
+    assert stats.kept == 2
+    assert fake_repository.count() == 2
+    assert fake_repository.top_cities() == [("Одеса", 2)]
+
+
+def test_run_into_twice_stores_nothing_new(
+    rows: list[dict[str, Any]], fake_source: SourceFactory, fake_repository: FakeRepository
+) -> None:
+    Pipeline([fake_source(rows)]).run_into(fake_repository)
+
+    stats = Pipeline([fake_source(rows)]).run_into(fake_repository)
+
+    assert stats.stored == 0
+    assert fake_repository.count() == 2
+
+
+def test_run_into_keeps_the_stream_lazy(row: dict[str, Any], fake_source: SourceFactory) -> None:
+    class FirstOnly:
+        def add_many(self, listings: Iterable[Listing]) -> int:
+            next(iter(listings))
+            return 1
+
+        def count(self) -> int:
+            return 1
+
+        def top_cities(self, limit: int = 5) -> list[tuple[str, int]]:
+            return []
+
+    source = fake_source([dict(row, title=f"t{i}") for i in range(1000)])
+
+    Pipeline([source]).run_into(FirstOnly())
+
+    assert source.rows_given == 1

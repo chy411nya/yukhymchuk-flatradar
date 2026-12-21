@@ -7,7 +7,7 @@ from itertools import islice
 from pydantic import ValidationError
 
 from flatradar.domain.models import Listing
-from flatradar.services.ports import Source
+from flatradar.services.ports import ListingRepository, Source
 from flatradar.services.schemas import ListingIn
 
 logger = logging.getLogger(__name__)
@@ -29,6 +29,7 @@ class PipelineStats:
     invalid: int = 0
     duplicates: int = 0
     kept: int = 0
+    stored: int | None = None
     by_source: Counter[str] = field(default_factory=Counter)
     by_city: Counter[str] = field(default_factory=Counter)
     by_district: dict[tuple[str, str], DistrictAgg] = field(default_factory=dict)
@@ -71,6 +72,18 @@ class Pipeline:
         collect(self.stream(stats), stats)
         return stats
 
+    def run_into(self, repository: ListingRepository) -> PipelineStats:
+        stats = PipelineStats()
+        stats.stored = repository.add_many(self._accounted(self.stream(stats), stats))
+        logger.info("stored %d new listing(s)", stats.stored)
+        return stats
+
+    @staticmethod
+    def _accounted(items: Iterable[Listing], stats: PipelineStats) -> Iterator[Listing]:
+        for listing in items:
+            account(listing, stats)
+            yield listing
+
     @staticmethod
     def _parse(source: Source, stats: PipelineStats) -> Iterator[Listing]:
         for row in source.read():
@@ -82,24 +95,28 @@ class Pipeline:
                 logger.debug("skip row: %d validation errors", exc.error_count())
 
 
+def account(listing: Listing, stats: PipelineStats) -> None:
+    stats.kept += 1
+    stats.by_city[listing.city] += 1
+    ppm2 = listing.price_per_m2
+    if ppm2 is not None:
+        agg = stats.by_district.setdefault((listing.city, listing.district), DistrictAgg())
+        agg.count += 1
+        agg.total_ppm2 += ppm2
+    price = listing.price
+    if price is None:
+        return
+    stats.price_count += 1
+    stats.price_sum += price
+    if stats.price_min is None or price < stats.price_min:
+        stats.price_min = price
+    if stats.price_max is None or price > stats.price_max:
+        stats.price_max = price
+
+
 def collect(items: Iterable[Listing], stats: PipelineStats) -> None:
     for listing in items:
-        stats.kept += 1
-        stats.by_city[listing.city] += 1
-        ppm2 = listing.price_per_m2
-        if ppm2 is not None:
-            agg = stats.by_district.setdefault((listing.city, listing.district), DistrictAgg())
-            agg.count += 1
-            agg.total_ppm2 += ppm2
-        price = listing.price
-        if price is None:
-            continue
-        stats.price_count += 1
-        stats.price_sum += price
-        if stats.price_min is None or price < stats.price_min:
-            stats.price_min = price
-        if stats.price_max is None or price > stats.price_max:
-            stats.price_max = price
+        account(listing, stats)
 
 
 def batched[T](items: Iterable[T], size: int) -> Iterator[tuple[T, ...]]:
