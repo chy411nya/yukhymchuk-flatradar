@@ -11,6 +11,7 @@ class Settings(BaseSettings):
     data_path: Path = Path("data/large.jsonl")
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"
     batch_size: int = 500
+    api_base_url: str = ""
     api_token: SecretStr = SecretStr("")
 
 
