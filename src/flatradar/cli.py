@@ -127,8 +127,9 @@ def main(argv: list[str] | None = None) -> None:
         settings = load_settings()
         args = build_parser(settings).parse_args(argv)
         setup(args.log_level or settings.log_level)
-        if settings.api_token:
-            logger.debug("api token configured: %s", mask(settings.api_token))
+        token = settings.api_token.get_secret_value()
+        if token:
+            logger.debug("api token configured: %s", mask(token))
         run(args, settings)
     except FlatRadarError as exc:
         logger.error("%s", exc)

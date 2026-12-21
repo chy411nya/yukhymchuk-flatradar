@@ -76,3 +76,13 @@ def test_log_level_priority_arg_over_env_over_dotenv(
 
     main([str(DATA), "--log-level", "DEBUG"])
     assert "start processing" in capsys.readouterr().out
+
+
+def test_api_token_is_masked_in_log(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setenv("API_TOKEN", "super-secret-token-4417")
+    main([str(DATA), "--log-level", "DEBUG"])
+    out = capsys.readouterr().out
+    assert "api token configured: *******************4417" in out
+    assert "super-secret" not in out
