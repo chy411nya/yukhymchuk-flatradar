@@ -100,3 +100,12 @@ flatradar data/listings.json --api-url http://127.0.0.1:8099    # файл і AP
 ```
 
 Клієнт має таймаути, повторні спроби з експоненційною витримкою та `Retry-After`; токен береться з `API_TOKEN` і в журналі маскується. Деталі й вимірювання — у `API.md`.
+
+## REST API
+
+```powershell
+uvicorn flatradar.api.app:app --reload     # сервер на http://127.0.0.1:8000, документація на /docs
+```
+
+Ресурси: `GET /health`, `GET /listings` (фільтри `city`, `district`, `min_price`; `limit` ≤ 100), `GET /listings/{id}`, `POST /listings`, `GET /stats/cities`, `GET /stats/districts`.
+Коди: 200, 201, 404, 409, 422, 503 — без трасувань у відповідях. Контракт, приклади та вимірювання — у `REST.md`.

@@ -11,7 +11,9 @@ from flatradar.errors import StorageError
 
 def make_engine(path: Path, echo: bool = False) -> Engine:
     path.parent.mkdir(parents=True, exist_ok=True)
-    engine = create_engine(f"sqlite:///{path}", echo=echo)
+    engine = create_engine(
+        f"sqlite:///{path}", echo=echo, connect_args={"check_same_thread": False}
+    )
 
     @event.listens_for(engine, "connect")
     def _enable_foreign_keys(connection: Any, _record: Any) -> None:

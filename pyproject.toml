@@ -9,6 +9,8 @@ dependencies = [
     "sqlalchemy>=2.0",
     "alembic>=1.13",
     "httpx>=0.27",
+    "fastapi>=0.110",
+    "uvicorn>=0.29",
 ]
 
 [project.optional-dependencies]
@@ -44,6 +46,7 @@ forbidden_modules = [
     "flatradar.services",
     "flatradar.sources",
     "flatradar.storage",
+    "flatradar.api",
     "flatradar.cli",
     "flatradar.config",
     "pydantic",
@@ -54,7 +57,12 @@ forbidden_modules = [
 name = "Services do not know adapters"
 type = "forbidden"
 source_modules = ["flatradar.services"]
-forbidden_modules = ["flatradar.sources", "flatradar.storage", "flatradar.cli"]
+forbidden_modules = [
+    "flatradar.sources",
+    "flatradar.storage",
+    "flatradar.api",
+    "flatradar.cli",
+]
 
 [[tool.importlinter.contracts]]
 name = "Source adapters are independent"
@@ -68,6 +76,7 @@ modules = [
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+filterwarnings = ["ignore:Using .httpx. with .starlette.testclient. is deprecated"]
 addopts = "-q --cov=src/flatradar --cov-report=term-missing --cov-fail-under=90"
 
 [tool.coverage.run]
@@ -83,6 +92,19 @@ source_modules = ["flatradar.storage"]
 forbidden_modules = [
     "flatradar.services",
     "flatradar.sources",
+    "flatradar.api",
     "flatradar.cli",
     "flatradar.config",
 ]
+ignored_imports = ["flatradar.storage.repository -> flatradar.services.read_models"]
+
+[[tool.importlinter.contracts]]
+name = "API handlers do not know adapters"
+type = "forbidden"
+source_modules = [
+    "flatradar.api.routes",
+    "flatradar.api.schemas",
+    "flatradar.api.app",
+]
+forbidden_modules = ["flatradar.storage", "flatradar.sources", "flatradar.cli"]
+allow_indirect_imports = true
