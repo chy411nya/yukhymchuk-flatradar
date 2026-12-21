@@ -1,5 +1,16 @@
+import pytest
+
 from flatradar.domain.text import normalize_title
 
 
-def test_normalize_title_collapses_spaces_and_lowercases():
-    assert normalize_title("  2-кімнатна   ЦЕНТР ") == "2-кімнатна центр"
+@pytest.mark.parametrize(
+    ("raw", "expected"),
+    [
+        ("  2-кімнатна   ЦЕНТР ", "2-кімнатна центр"),
+        ("", ""),
+        ("   ", ""),
+        (None, ""),
+    ],
+)
+def test_normalize_title(raw, expected):
+    assert normalize_title(raw) == expected
