@@ -6,7 +6,7 @@ requires-python = ">=3.12"
 dependencies = ["pydantic>=2.7", "pydantic-settings>=2.3"]
 
 [project.optional-dependencies]
-dev = ["ruff", "pytest", "pre-commit", "mypy"]
+dev = ["ruff", "pytest", "pre-commit", "mypy", "import-linter"]
 
 [project.scripts]
 flatradar = "flatradar.cli:main"
@@ -25,3 +25,35 @@ strict = true
 plugins = ["pydantic.mypy"]
 show_error_codes = true
 warn_unused_ignores = true
+
+[tool.importlinter]
+root_package = "flatradar"
+include_external_packages = true
+
+[[tool.importlinter.contracts]]
+name = "Domain is independent"
+type = "forbidden"
+source_modules = ["flatradar.domain"]
+forbidden_modules = [
+    "flatradar.services",
+    "flatradar.sources",
+    "flatradar.cli",
+    "flatradar.config",
+    "pydantic",
+    "pydantic_settings",
+]
+
+[[tool.importlinter.contracts]]
+name = "Services do not know adapters"
+type = "forbidden"
+source_modules = ["flatradar.services"]
+forbidden_modules = ["flatradar.sources", "flatradar.cli"]
+
+[[tool.importlinter.contracts]]
+name = "Source adapters are independent"
+type = "independence"
+modules = [
+    "flatradar.sources.jsonl",
+    "flatradar.sources.json_file",
+    "flatradar.sources.csv_file",
+]
