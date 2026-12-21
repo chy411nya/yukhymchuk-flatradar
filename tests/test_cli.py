@@ -1,0 +1,78 @@
+from pathlib import Path
+
+import pytest
+
+from flatradar.cli import main
+
+DATA = Path(__file__).resolve().parent.parent / "data" / "listings.json"
+
+
+@pytest.fixture(autouse=True)
+def clean_env(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    monkeypatch.chdir(tmp_path)
+    for name in ("LOG_LEVEL", "DATA_PATH", "BATCH_SIZE", "API_TOKEN"):
+        monkeypatch.delenv(name, raising=False)
+
+
+def test_cli_prints_statistics(capsys: pytest.CaptureFixture[str]) -> None:
+    main([str(DATA)])
+    out = capsys.readouterr().out
+    assert "Залишилось:         9" in out
+    assert "з json: 9" in out
+
+
+def test_missing_file_exits_with_code_1(capsys: pytest.CaptureFixture[str]) -> None:
+    with pytest.raises(SystemExit) as info:
+        main(["no-such.jsonl"])
+    assert info.value.code == 1
+    out = capsys.readouterr().out
+    assert "ERROR    flatradar.cli | cannot open no-such.jsonl" in out
+    assert "Traceback" not in out
+
+
+def test_unsupported_file_type_exits_with_code_1(capsys: pytest.CaptureFixture[str]) -> None:
+    with pytest.raises(SystemExit) as info:
+        main(["data.xml"])
+    assert info.value.code == 1
+    assert "unsupported file type: .xml" in capsys.readouterr().out
+
+
+def test_unexpected_error_exits_with_code_2(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    def boom(*_: object) -> None:
+        raise RuntimeError("boom")
+
+    monkeypatch.setattr("flatradar.cli.run", boom)
+    with pytest.raises(SystemExit) as info:
+        main([str(DATA)])
+    assert info.value.code == 2
+    assert "unexpected error" in capsys.readouterr().out
+
+
+def test_invalid_env_level_is_config_error(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setenv("LOG_LEVEL", "VERBOSE")
+    with pytest.raises(SystemExit) as info:
+        main([str(DATA)])
+    assert info.value.code == 1
+    assert "invalid settings" in capsys.readouterr().out
+
+
+def test_log_level_priority_arg_over_env_over_dotenv(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], tmp_path: Path
+) -> None:
+    (tmp_path / ".env").write_text("LOG_LEVEL=ERROR\n", encoding="utf-8")
+
+    main([str(DATA)])
+    assert "INFO " not in capsys.readouterr().out
+
+    monkeypatch.setenv("LOG_LEVEL", "WARNING")
+    main([str(DATA)])
+    out = capsys.readouterr().out
+    assert "WARNING" in out
+    assert "INFO " not in out
+
+    main([str(DATA), "--log-level", "DEBUG"])
+    assert "start processing" in capsys.readouterr().out
