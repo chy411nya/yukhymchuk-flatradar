@@ -20,6 +20,10 @@ def test_parse_price_returns_none_for_non_numeric():
 def test_parse_area():
     assert parse_area("54") == 54.0
     assert parse_area("n/a") is None
+    assert parse_area("nan") is None
+    assert parse_area("inf") is None
+    assert parse_area("-5") is None
+    assert parse_area("0") is None
 
 
 def test_to_listing_skips_empty_title():

@@ -1,3 +1,5 @@
+import math
+
 from flatradar.domain.models import Listing
 from flatradar.domain.text import normalize_title
 
@@ -11,9 +13,10 @@ def parse_price(raw: object) -> int | None:
 
 def parse_area(raw: object) -> float | None:
     try:
-        return float(raw)
+        area = float(raw)
     except (TypeError, ValueError):
         return None
+    return area if math.isfinite(area) and area > 0 else None
 
 
 def to_listing(row: dict) -> Listing | None:
