@@ -23,7 +23,9 @@ def build_source(path: Path) -> Source:
     try:
         factory = FACTORIES[path.suffix]
     except KeyError:
-        raise SystemExit(f"unsupported file type: {path.suffix}") from None
+        raise SystemExit(
+            f"unsupported file type: {path.suffix} (supported: {', '.join(FACTORIES)})"
+        ) from None
     return factory(path)
 
 
