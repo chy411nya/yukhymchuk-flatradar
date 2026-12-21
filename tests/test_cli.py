@@ -134,3 +134,13 @@ def test_two_sources_share_deduplication(
     assert "Прочитано записів:  8" in out
     assert "Залишилось:         2" in out
     assert "з jsonl: 2" in out
+
+
+def test_flag_beats_environment(monkeypatch: pytest.MonkeyPatch) -> None:
+    levels: list[str] = []
+    monkeypatch.setattr("flatradar.cli.setup", levels.append)
+    monkeypatch.setenv("LOG_LEVEL", "ERROR")
+
+    main([str(DATA), "--log-level", "DEBUG"])
+
+    assert levels == ["INFO", "DEBUG"]
