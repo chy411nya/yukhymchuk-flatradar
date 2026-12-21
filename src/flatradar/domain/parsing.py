@@ -1,17 +1,18 @@
 import math
+from typing import Any
 
 from flatradar.domain.models import Listing
 from flatradar.domain.text import normalize_title
 
 
-def parse_price(raw: object) -> int | None:
+def parse_price(raw: Any) -> int | None:
     try:
         return int(raw)
     except (TypeError, ValueError):
         return None
 
 
-def parse_area(raw: object) -> float | None:
+def parse_area(raw: Any) -> float | None:
     try:
         area = float(raw)
     except (TypeError, ValueError):
