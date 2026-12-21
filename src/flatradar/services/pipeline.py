@@ -7,7 +7,7 @@ from itertools import islice
 from pydantic import ValidationError
 
 from flatradar.domain.models import Listing
-from flatradar.services.ports import ListingRepository, Source
+from flatradar.services.ports import ListingSink, Source
 from flatradar.services.schemas import ListingIn
 
 logger = logging.getLogger(__name__)
@@ -72,7 +72,7 @@ class Pipeline:
         collect(self.stream(stats), stats)
         return stats
 
-    def run_into(self, repository: ListingRepository) -> PipelineStats:
+    def run_into(self, repository: ListingSink) -> PipelineStats:
         stats = PipelineStats()
         stats.stored = repository.add_many(self._accounted(self.stream(stats), stats))
         logger.info("stored %d new listing(s)", stats.stored)
