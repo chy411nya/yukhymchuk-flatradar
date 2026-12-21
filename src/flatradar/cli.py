@@ -1,11 +1,16 @@
 import argparse
+import logging
 import time
 import tracemalloc
 from collections.abc import Callable
 from itertools import islice
 from pathlib import Path
 
-from flatradar.config import Settings
+from pydantic import ValidationError
+
+from flatradar.config import Settings, mask
+from flatradar.errors import ConfigError, FlatRadarError, SourceError
+from flatradar.logging_setup import setup
 from flatradar.services.pipeline import Pipeline, PipelineStats, batched, collect
 from flatradar.services.ports import Source
 from flatradar.sources.csv_file import CsvSource
@@ -18,12 +23,14 @@ FACTORIES: dict[str, Callable[[Path], Source]] = {
     ".csv": CsvSource,
 }
 
+logger = logging.getLogger(__name__)
+
 
 def build_source(path: Path) -> Source:
     try:
         factory = FACTORIES[path.suffix]
     except KeyError:
-        raise SystemExit(
+        raise SourceError(
             f"unsupported file type: {path.suffix} (supported: {', '.join(FACTORIES)})"
         ) from None
     return factory(path)
@@ -50,8 +57,7 @@ def print_stats(stats: PipelineStats) -> None:
             print(f"  {city}, {district}: {avg:.0f}")
 
 
-def main(argv: list[str] | None = None) -> None:
-    settings = Settings()
+def build_parser(settings: Settings) -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="flatradar")
     parser.add_argument(
         "paths",
@@ -61,10 +67,33 @@ def main(argv: list[str] | None = None) -> None:
     )
     parser.add_argument("--stats", action="store_true", help="додати час і пік пам'яті")
     parser.add_argument("--preview", type=int, metavar="N", help="показати перші N записів")
-    parser.add_argument("--batch-size", type=int, metavar="N", help="порахувати пакети по N")
-    args = parser.parse_args(argv)
+    parser.add_argument(
+        "--batch-size",
+        type=int,
+        nargs="?",
+        const=settings.batch_size,
+        metavar="N",
+        help="порахувати пакети по N (типово BATCH_SIZE)",
+    )
+    parser.add_argument(
+        "--log-level",
+        choices=["DEBUG", "INFO", "WARNING", "ERROR"],
+        help="перекриває значення з .env і змінних середовища",
+    )
+    return parser
 
-    paths = args.paths or [Path(settings.data_path)]
+
+def load_settings() -> Settings:
+    try:
+        return Settings()
+    except ValidationError as exc:
+        raise ConfigError(
+            f"invalid settings: {exc.error_count()} error(s), see .env.example"
+        ) from exc
+
+
+def run(args: argparse.Namespace, settings: Settings) -> None:
+    paths = args.paths or [settings.data_path]
     pipeline = Pipeline([build_source(p) for p in paths])
     stats = PipelineStats()
     stream = pipeline.stream(stats)
@@ -90,6 +119,23 @@ def main(argv: list[str] | None = None) -> None:
         peak = tracemalloc.get_traced_memory()[1] / 1024 / 1024
         tracemalloc.stop()
         print(f"Час: {elapsed:.2f} с, пік пам'яті: {peak:.1f} МБ")
+
+
+def main(argv: list[str] | None = None) -> None:
+    setup("INFO")
+    try:
+        settings = load_settings()
+        args = build_parser(settings).parse_args(argv)
+        setup(args.log_level or settings.log_level)
+        if settings.api_token:
+            logger.debug("api token configured: %s", mask(settings.api_token))
+        run(args, settings)
+    except FlatRadarError as exc:
+        logger.error("%s", exc)
+        raise SystemExit(1) from exc
+    except Exception as exc:
+        logger.exception("unexpected error")
+        raise SystemExit(2) from exc
 
 
 if __name__ == "__main__":
