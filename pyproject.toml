@@ -8,6 +8,7 @@ dependencies = [
     "pydantic-settings>=2.3",
     "sqlalchemy>=2.0",
     "alembic>=1.13",
+    "httpx>=0.27",
 ]
 
 [project.optional-dependencies]
@@ -62,6 +63,7 @@ modules = [
     "flatradar.sources.jsonl",
     "flatradar.sources.json_file",
     "flatradar.sources.csv_file",
+    "flatradar.sources.api",
 ]
 
 [tool.pytest.ini_options]
