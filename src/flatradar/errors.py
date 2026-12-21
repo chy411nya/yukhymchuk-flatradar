@@ -15,3 +15,7 @@ class ParseError(SourceError):
 
 class ConfigError(FlatRadarError):
     """Некоректна конфігурація застосунку."""
+
+
+class StorageError(FlatRadarError):
+    """Проблема зі сховищем: підключення, схема, транзакція."""
