@@ -1,5 +1,3 @@
-def normalize_district(d):
-    res = d.strip().lower()
-    if res == "":
-        return None
-    return res
+def normalize_district(raw: str | None) -> str | None:
+    normalized = " ".join((raw or "").split()).lower()
+    return normalized or None
