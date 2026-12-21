@@ -86,3 +86,19 @@ def test_price_per_m2(price: int | None, area: float | None, expected: float | N
 def test_is_premium_boundary(price: int | None, area: float | None, expected: bool) -> None:
     assert PREMIUM_PRICE_PER_M2 == 1500.0
     assert make(price=price, area_m2=area).is_premium is expected
+
+
+@pytest.mark.parametrize(
+    ("title", "expected"),
+    [
+        ("2-кімнатна центр", 2),
+        ("1-кімнатна оболонь", 1),
+        ("10-кімнатна вілла", 10),
+        ("квартира 3-кімнатна біля парку", 3),
+        ("студія біля моря", 1),
+        ("будинок лісопарк", None),
+        ("кімната у центрі", None),
+    ],
+)
+def test_rooms_are_parsed_from_title(title: str, expected: int | None) -> None:
+    assert make(title=title).rooms == expected
