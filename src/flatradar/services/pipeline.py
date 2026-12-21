@@ -1,3 +1,4 @@
+import logging
 from collections import Counter
 from collections.abc import Iterable, Iterator, Sequence
 from dataclasses import dataclass, field
@@ -8,6 +9,8 @@ from pydantic import ValidationError
 from flatradar.domain.models import Listing
 from flatradar.services.ports import Source
 from flatradar.services.schemas import ListingIn
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass(slots=True)
@@ -45,6 +48,7 @@ class Pipeline:
 
     def stream(self, stats: PipelineStats) -> Iterator[Listing]:
         seen: set[tuple[str, str]] = set()
+        logger.info("start processing %d source(s)", len(self._sources))
         for source in self._sources:
             for listing in self._parse(source, stats):
                 if listing.key in seen:
@@ -53,6 +57,14 @@ class Pipeline:
                 seen.add(listing.key)
                 stats.by_source[source.name] += 1
                 yield listing
+        logger.info(
+            "done: read %d, invalid %d, duplicates %d",
+            stats.read,
+            stats.invalid,
+            stats.duplicates,
+        )
+        if stats.invalid:
+            logger.warning("skipped %d invalid rows", stats.invalid)
 
     def run(self) -> PipelineStats:
         stats = PipelineStats()
@@ -65,8 +77,9 @@ class Pipeline:
             stats.read += 1
             try:
                 yield ListingIn.model_validate(row).to_domain()
-            except ValidationError:
+            except ValidationError as exc:
                 stats.invalid += 1
+                logger.debug("skip row: %d validation errors", exc.error_count())
 
 
 def collect(items: Iterable[Listing], stats: PipelineStats) -> None:
